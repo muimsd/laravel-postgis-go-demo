@@ -10,6 +10,8 @@ A shop for Kruste, a made-up bakery in Berlin whose branches deliver by bike. It
 You need Go 1.27, Node.js and Docker.
 
 ```shell
+git clone https://github.com/muimsd/laravel-postgis-go-demo.git
+cd laravel-postgis-go-demo
 cp .env.example .env
 docker compose up -d --wait
 npm install && npm run build
