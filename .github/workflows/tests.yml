@@ -1,47 +1,55 @@
 name: Tests
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+    push:
+        branches: [main]
+    pull_request:
 
 permissions:
-  contents: read
+    contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
 
 jobs:
-  frontend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: npm run types:check
-      - run: npm run build
+    frontend:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci
+            - run: npm run check
+            - run: npm run types:check
+            - run: npm run build
 
-  backend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version: 1.27.x
-      - run: test -z "$(gofmt -l .)"
-      - run: go mod tidy -diff
-      - run: go vet ./...
-      # The same steps as in the README, so that they keep working.
-      - name: Set up the application
-        run: |
-          cp .env.example .env
-          docker compose up -d --wait
-          go run . key:generate
-          go run . migrate
-          go run . db:seed
-      - run: go test -race ./...
+    go-code:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-go@v7
+              with:
+                  go-version: 1.27.x
+            - run: test -z "$(gofmt -l .)"
+            - run: go mod tidy -diff
+            - run: go vet ./...
+
+    setup-and-tests:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-go@v7
+              with:
+                  go-version: 1.27.x
+            # The same steps as in the README, so that they keep working.
+            - name: Set up the application
+              run: |
+                  cp .env.example .env
+                  docker compose up -d --wait
+                  go run . key:generate
+                  go run . migrate
+                  go run . db:seed
+            - run: go test -race ./...
