@@ -1,0 +1,18 @@
+name: delivery-zones
+services:
+    postgis:
+        # imresamu/postgis has images for ARM as well as x86.
+        image: imresamu/postgis:17-3.5
+        environment:
+            POSTGRES_PASSWORD: password
+            POSTGRES_DB: delivery_zones
+        ports: ['127.0.0.1:54330:5432']
+        volumes: ['data:/var/lib/postgresql/data']
+        mem_limit: 1g
+        healthcheck:
+            # Over TCP, which the server only takes once its setup is done.
+            test: pg_isready -h 127.0.0.1 -U postgres
+            interval: 2s
+            retries: 30
+volumes:
+    data:
