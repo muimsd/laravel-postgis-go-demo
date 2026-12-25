@@ -124,7 +124,8 @@ export default function Edit({ zone, zones, branches }: Props) {
                 );
             };
             const moving = map.on('mousemove', move);
-            map.once('mouseup', () => moving.unsubscribe());
+            // On the window, because the button may be released outside the map.
+            window.addEventListener('mouseup', () => moving.unsubscribe(), { once: true });
         };
         const grabCorner = (event: MapLayerMouseEvent) => {
             if (!latest.current.closed) return;
