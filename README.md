@@ -1,38 +1,50 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Delivery zones
 
-## About Laravel
+A shop for Kruste, a made-up bakery in Berlin whose branches deliver by bike. It's a complete application for [Laravel Go](https://laravel.com/go) on [PostGIS for Laravel Go](https://github.com/muimsd/laravel-postgis-go).
 
-Laravel for Go is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+- **Customers** click their street on a map, see which branches deliver there and for how much, and order.
+- **Staff** draw the areas that each branch delivers to, handle orders, and see where people asked for delivery but nobody rides.
 
-- [Simple, fast routing engine](https://laravel.com/go/docs/routing).
-- Expressive [request validation](https://laravel.com/go/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/go/docs/session) and [cache](https://laravel.com/go/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/go/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/go/docs/migrations).
-- [Robust background job processing](https://laravel.com/go/docs/queues).
-- [Concurrent task management](https://laravel.com/go/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/go/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/go/docs/broadcasting).
-- Modern full-stack frontend integration with [Inertia](https://laravel.com/go/docs/inertia).
+## Run it
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+You need Go 1.27, Node.js and Docker.
 
-## Learning Laravel
+```shell
+cp .env.example .env
+docker compose up -d --wait
+npm install && npm run build
+go run . key:generate
+go run . migrate
+go run . db:seed
+go run . serve
+```
 
-Laravel for Go has extensive and thorough [documentation](https://laravel.com/go/docs), making it a breeze to get started with the framework. If you're new to Laravel for Go, start with the [installation guide](https://laravel.com/go/docs/installation).
+Open http://localhost:8000. Staff log in as `staff@example.com` with the password `password`, which are only for this demo data.
 
-## Contributing
+The background map comes from [OpenFreeMap](https://openfreemap.org), so it needs an internet connection.
 
-We welcome bug reports and feature ideas as [issues](https://github.com/laravel/go/issues). This repository doesn't accept pull requests from outside contributors. Instead, once the Laravel team approves an issue, an agent makes the change and opens the pull request. To learn what makes a good issue and what happens after you open one, check out the [contribution guide](CONTRIBUTING.md).
+## Where the spatial parts are
 
-## Code of Conduct
+| Question | Code | Uses |
+| --- | --- | --- |
+| Who delivers here, and how far away are they? | [`actions/delivery.go`](actions/delivery.go) | `Covers`, `Distance`, `ByDistance` |
+| Which branch is nearest? | [`actions/delivery.go`](actions/delivery.go) | `Nearest`, `Select` |
+| Where does nobody deliver? | [`actions/delivery.go`](actions/delivery.go), [`handlers/demand`](handlers/demand/demand.go) | `Covers` between two tables, `TileLayer` |
+| How large is a zone, how much of it is shared, and who is just outside? | [`handlers/zones`](handlers/zones/zones.go) | `Area`, `Intersects`, `DWithin`, `Func` |
+| Is this drawing a usable area? | [`handlers/zones`](handlers/zones/zones.go) | `Input[Polygon]`, `ST_IsValid` |
+| What do the tables look like? | [`database/migrations`](database/migrations/2026_12_25_000000_create_delivery_tables.go) | `SetColumnTypes`, `CreateBoundsIndex` |
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+A lookup is stored to the nearest 100 metres or so, so that the demand map doesn't identify anyone's home. An order keeps the exact place.
 
-## Security Vulnerabilities
+## Test it
 
-Please review [our security policy](https://github.com/laravel/go/security/policy) on how to report security vulnerabilities.
+```shell
+go test ./...
+npm run check
+```
 
-## License
+The tests make their own databases on the same server.
 
-Laravel for Go is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Limits
+
+There's no payment and no opening hours. Staff need a mouse to draw a zone, and branches and products are only in the seeder.
