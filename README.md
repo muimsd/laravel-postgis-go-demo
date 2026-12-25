@@ -1,9 +1,13 @@
 # Delivery zones
 
+[![Tests](https://github.com/muimsd/laravel-postgis-go-demo/actions/workflows/tests.yml/badge.svg)](https://github.com/muimsd/laravel-postgis-go-demo/actions/workflows/tests.yml)
+
 A shop for Kruste, a made-up bakery in Berlin whose branches deliver by bike. It's a complete application for [Laravel Go](https://laravel.com/go) on [PostGIS for Laravel Go](https://github.com/muimsd/laravel-postgis-go).
 
 - **Customers** click their street on a map, see which branches deliver there and for how much, and order.
 - **Staff** draw the areas that each branch delivers to, handle orders, and see where people asked for delivery but nobody rides.
+
+![The staff's demand map: delivery zones around four branches in Berlin, and red dots where people asked for delivery but no zone covers them](.github/demand-map.webp)
 
 ## Run it
 
