@@ -37,7 +37,7 @@ The background map comes from [OpenFreeMap](https://openfreemap.org), so it need
 | Which branch is nearest? | [`actions/delivery.go`](actions/delivery.go) | `Nearest`, `Select` |
 | Where does nobody deliver? | [`actions/delivery.go`](actions/delivery.go), [`handlers/demand`](handlers/demand/demand.go) | `Covers` between two tables, `TileLayer` |
 | How large is a zone, how much of it is shared, and who is just outside? | [`handlers/zones`](handlers/zones/zones.go) | `Area`, `Intersects`, `DWithin`, `Func` |
-| Is this drawing a usable area? | [`handlers/zones`](handlers/zones/zones.go) | `Input[Polygon]`, `ST_IsValid` |
+| Is this drawing a usable area? | [`handlers/zones`](handlers/zones/zones.go) | `Input[Polygon]`, `Valid` |
 | What do the tables look like? | [`database/migrations`](database/migrations/2026_12_25_000000_create_delivery_tables.go) | `SetColumnTypes`, `CreateBoundsIndex` |
 
 A lookup is stored to the nearest 100 metres or so, so that the demand map doesn't identify anyone's home. An order keeps the exact place.
