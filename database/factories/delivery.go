@@ -30,6 +30,18 @@ var Product = factory.New(func(*factory.Faker) models.Product {
 	return models.Product{Name: "Rye loaf", PriceCents: 550}
 })
 
+// Order is for Alexanderplatz.
+var Order = factory.New(func(fake *factory.Faker) models.Order {
+	return models.Order{
+		Token:    fake.UUID(),
+		Status:   models.OrderPlaced,
+		Name:     fake.Name(),
+		Phone:    "+49 30 5550100",
+		Address:  fake.StreetAddress(),
+		Location: postgis.NewGeography(postgis.NewPoint(13.4132, 52.5219)),
+	}
+}).For(Branch)
+
 // Square returns an area that reaches the given degrees from its center.
 func Square(x, y, reach float64) postgis.Geography[postgis.Polygon] {
 	return postgis.NewGeography(postgis.NewPolygon(postgis.Ring(postgis.XYCoords([][2]float64{

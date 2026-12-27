@@ -22,13 +22,21 @@ type Offer struct {
 	BranchAddress string `json:"branch_address"`
 	FeeCents      int    `json:"fee_cents"`
 	MinimumCents  int    `json:"minimum_cents"`
+	// OpenOrders is how many orders the branch is busy with.
+	OpenOrders int `json:"open_orders"`
 	// Distance is in metres from the branch.
 	Distance float64 `json:"distance"`
 }
 
-// Offers returns the branches that deliver to a place, cheapest first and then
-// nearest. A branch whose zones overlap there offers the cheapest of them.
+// Offers returns the branches that deliver to a place: cheapest first, then
+// least busy, then nearest. A branch whose zones overlap there offers the
+// cheapest of them.
 func Offers(ctx context.Context, at At) ([]Offer, error) {
+	open := db.Table("orders").
+		SelectRaw("count(*)").
+		WhereColumn("orders.branch_id", "=", "branches.id").
+		WhereIn("orders.status", []models.OrderStatus{models.OrderPlaced, models.OrderOnTheWay})
+
 	found, err := db.Table("zones").
 		Join("branches", "branches.id", "=", "zones.branch_id").
 		Scope(postgis.Covers("zones.area", at).Where).
@@ -36,9 +44,11 @@ func Offers(ctx context.Context, at At) ([]Offer, error) {
 			"zones.id as zone_id", "zones.fee_cents", "zones.minimum_cents",
 			"branches.id as branch_id", "branches.name as branch_name", "branches.address as branch_address",
 		).
+		SelectSub(open, "open_orders").
 		Scope(postgis.Distance("branches.location", at).As("distance").Select).
 		OrderBy("zones.fee_cents").
 		OrderBy("zones.minimum_cents").
+		OrderBy("open_orders").
 		Scope(postgis.ByDistance("branches.location", at).OrderBy).
 		Get[Offer](ctx)
 	if err != nil {
