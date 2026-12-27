@@ -109,6 +109,7 @@ func (f *SaveZone) Rules() validation.Rules {
 		rule.Field(&f.Name, rule.Required, rule.Max(100)),
 		rule.Field(&f.FeeCents, rule.Between(0, 5000)),
 		rule.Field(&f.MinimumCents, rule.Between(0, 20000)),
+		rule.Field(&f.Area, rule.Message(postgis.Valid, "The outline crosses itself. Move the corners so that its lines don't cross.")),
 	)
 }
 
@@ -118,10 +119,11 @@ func fill(r *web.Request, zone *models.Zone) error {
 	if err != nil {
 		return err
 	}
-	area, err := form.Area.Geometry()
+	outline, err := form.Area.Geometry()
 	if err != nil {
 		return err
 	}
+	area := postgis.NewGeography(outline)
 	if message, err := problem(r, area); err != nil {
 		return err
 	} else if message != "" {
@@ -135,25 +137,20 @@ func fill(r *web.Request, zone *models.Zone) error {
 	zone.Name = form.Name
 	zone.FeeCents = form.FeeCents
 	zone.MinimumCents = form.MinimumCents
-	zone.Area = postgis.NewGeography(area)
+	zone.Area = area
 
 	return nil
 }
 
-// problem says why an area can't be a zone, or nothing when it can.
-func problem(ctx context.Context, area postgis.Polygon) (string, error) {
-	check, err := db.SelectOne[struct {
-		Valid bool
-		Size  float64
-	}](ctx, "select st_isvalid(a) as valid, st_area(a::geography) as size from (select ?::geometry as a) as input", area)
+// problem says why an area is the wrong size for a zone, or nothing when it isn't.
+func problem(ctx context.Context, area postgis.Geography[postgis.Polygon]) (string, error) {
+	size, err := db.SelectOne[float64](ctx, "select st_area(?::geography)", area)
 	switch {
 	case err != nil:
 		return "", err
-	case !check.Valid:
-		return "The outline crosses itself. Move the corners so that its lines don't cross.", nil
-	case check.Size < 10_000:
+	case size < 10_000:
 		return "The area is smaller than a hectare. Draw a larger one.", nil
-	case check.Size > 100_000_000:
+	case size > 100_000_000:
 		return "The area is larger than 100 km², which a cargo bike can't cover.", nil
 	}
 
