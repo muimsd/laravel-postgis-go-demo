@@ -3,7 +3,7 @@ import type { Point } from 'geojson';
 import { Marker } from 'maplibre-gl';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 
-import { distance, fee, money } from '@/lib/format';
+import { distance, fee, money, openOrders } from '@/lib/format';
 import { boundsOf, poppy, useBranches, useMap, useZones, zonePositions } from '@/lib/map';
 import type { Branch, NearbyBranch, Offer, Product, ZoneMap } from '@/types';
 
@@ -118,13 +118,20 @@ export default function Home({ at, branches, products, zones, offers, nearest }:
                                                 <span className="block text-sm">
                                                     {distance(o.distance)} away, orders from {money(o.minimum_cents)}
                                                 </span>
+                                                <span className="block text-sm">{openOrders(o.open_orders)}</span>
                                             </span>
                                             <span className="text-sm font-semibold">{fee(o.fee_cents)}</span>
                                         </label>
                                     ))}
                                 </div>
                             </fieldset>
-                            <Basket offer={offer} at={at!} products={products} />
+                            <Basket
+                                offer={offer}
+                                at={at!}
+                                products={products}
+                                // The branches may be in another order if the form comes back with errors.
+                                onSubmit={() => setPicked(offer.zone_id)}
+                            />
                         </>
                     )}
 
@@ -178,7 +185,14 @@ function NotYet({ nearest }: { nearest: NearbyBranch[] }) {
     );
 }
 
-function Basket({ offer, at, products }: { offer: Offer; at: Point; products: Product[] }) {
+interface BasketProps {
+    offer: Offer;
+    at: Point;
+    products: Product[];
+    onSubmit: () => void;
+}
+
+function Basket({ offer, at, products, onSubmit }: BasketProps) {
     const [quantities, setQuantities] = useState<Record<number, number>>({});
     const { data, setData, post, transform, processing, errors } = useForm({ name: '', phone: '', address: '' });
     const messages = errors as Record<string, string | undefined>;
@@ -191,6 +205,7 @@ function Basket({ offer, at, products }: { offer: Offer; at: Point; products: Pr
 
     function submit(event: FormEvent) {
         event.preventDefault();
+        onSubmit();
         transform((form) => ({
             ...form,
             zone_id: offer.zone_id,

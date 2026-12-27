@@ -70,6 +70,40 @@ func TestABranchOffersTheCheapestOfItsZones(t *testing.T) {
 		AssertProp("offers.1.zone_id", other.ID)
 }
 
+func TestTheBranchWithFewerOpenOrdersComesFirst(t *testing.T) {
+	client := tests.New(t)
+	order := func(zone models.Zone, status models.OrderStatus) {
+		client.Create(factories.Order, func(o *models.Order) { o.BranchID = zone.BranchID; o.Status = status })
+	}
+	busy, quiet := client.Create(factories.Zone), client.Create(factories.Zone)
+	order(busy, models.OrderPlaced)
+	order(busy, models.OrderOnTheWay)
+	order(quiet, models.OrderPlaced)
+	for range 3 {
+		order(quiet, models.OrderDelivered)
+		order(quiet, models.OrderCancelled)
+	}
+
+	client.Get(shop(alexanderplatz)).
+		AssertPropCount("offers", 2).
+		AssertProp("offers.0.zone_id", quiet.ID).
+		AssertProp("offers.0.open_orders", 1).
+		AssertProp("offers.1.zone_id", busy.ID).
+		AssertProp("offers.1.open_orders", 2)
+}
+
+func TestACheaperBranchComesFirstEvenWhenItIsBusy(t *testing.T) {
+	client := tests.New(t)
+	cheap := client.Create(factories.Zone, func(z *models.Zone) { z.FeeCents = 100 })
+	client.Create(factories.Zone)
+	client.Create(factories.Order, func(o *models.Order) { o.BranchID = cheap.BranchID })
+
+	client.Get(shop(alexanderplatz)).
+		AssertProp("offers.0.zone_id", cheap.ID).
+		AssertProp("offers.0.open_orders", 1).
+		AssertProp("offers.1.open_orders", 0)
+}
+
 func TestTheShopWithoutAPlace(t *testing.T) {
 	client := tests.New(t)
 

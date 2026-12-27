@@ -29,6 +29,7 @@ export interface Offer {
     branch_address: string;
     fee_cents: number;
     minimum_cents: number;
+    open_orders: number;
     distance: number;
 }
 
