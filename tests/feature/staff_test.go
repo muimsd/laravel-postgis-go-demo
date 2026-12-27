@@ -99,6 +99,7 @@ func TestTheZoneListMeasuresZones(t *testing.T) {
 	for _, x := range []float64{
 		13.40,  // served
 		13.424, // 270 m outside the second zone
+		13.424, // someone else, from the same place
 		13.45,  // 2 km outside
 	} {
 		if err := model.Create(client.Context(), &models.Lookup{Location: postgis.NewGeography(postgis.NewPoint(x, 52.52))}); err != nil {
@@ -112,7 +113,6 @@ func TestTheZoneListMeasuresZones(t *testing.T) {
 		Shared      float64 `json:"shared"`
 		JustOutside int     `json:"just_outside"`
 	}]("rows")
-	outside := 0
 	for _, row := range rows {
 		if row.ID != inside.ID && math.Abs(row.Size-3_020_000) > 10_000 {
 			t.Errorf("the size is %v", row.Size)
@@ -120,15 +120,18 @@ func TestTheZoneListMeasuresZones(t *testing.T) {
 		if row.ID == first.ID && (row.Shared < 1_450_000 || row.Shared > 1_550_000) {
 			t.Errorf("the shared part is %v", row.Shared)
 		}
-		outside += row.JustOutside
-	}
-	if outside != 1 {
-		t.Errorf("%d lookups are just outside", outside)
+		want := 0
+		if row.ID == second.ID {
+			want = 2
+		}
+		if row.JustOutside != want {
+			t.Errorf("%d lookups are just outside zone %d, not %d", row.JustOutside, row.ID, want)
+		}
 	}
 
 	client.Get("/dashboard").AssertOK().AssertInertia("Dashboard").
-		AssertProp("summary.lookups", 3).
-		AssertProp("summary.unserved", 2)
+		AssertProp("summary.lookups", 4).
+		AssertProp("summary.unserved", 3)
 }
 
 func TestTheDashboardWithoutZones(t *testing.T) {

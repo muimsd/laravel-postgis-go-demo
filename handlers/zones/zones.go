@@ -51,11 +51,23 @@ func Index(r *web.Request) *web.Response {
 		WhereColumn("orders.zone_id", "=", "zones.id").
 		WhereNe("orders.status", models.OrderCancelled).
 		WhereGe("orders.created_at", since)
-	justOutside := db.Table("lookups").
-		SelectRaw("count(*)").
-		WhereGe("lookups.created_at", since).
-		Scope(postgis.DWithin("lookups.location", postgis.Col("zones.area"), nearbyMetres).Where).
-		Scope(actions.Unserved)
+
+	// Many people ask from the same place, so each place is measured once. They
+	// are grouped as geometries, because PostgreSQL can't hash a geography and
+	// sorting them all is slow.
+	place := postgis.Col("location").Geometry()
+	places := db.Table("lookups").
+		SelectRaw("count(*) as people").
+		Scope(place.As("place").Select).
+		Scope(place.Geography().As("location").Select).
+		WhereGe("created_at", since).
+		GroupBy("place")
+	justOutside := db.TableSub(places, "lookups").
+		JoinOn("zones", postgis.DWithin("zones.area", postgis.Col("lookups.location"), nearbyMetres).Where).
+		Scope(actions.Unserved).
+		Select("zones.id as zone_id").
+		SelectRaw("sum(lookups.people)::bigint as people").
+		GroupBy("zones.id")
 
 	rows, err := db.Table("zones").
 		Join("branches", "branches.id", "=", "zones.branch_id").
@@ -63,7 +75,8 @@ func Index(r *web.Request) *web.Response {
 		Scope(postgis.Area("zones.area").As("size").Select).
 		SelectSub(shared, "shared").
 		SelectSub(orders, "orders").
-		SelectSub(justOutside, "just_outside").
+		LeftJoinSub(justOutside, "just_outside", "just_outside.zone_id", "=", "zones.id").
+		SelectRaw("coalesce(just_outside.people, 0) as just_outside").
 		OrderBy("branches.name").
 		OrderBy("zones.fee_cents").
 		Get[row](r)
